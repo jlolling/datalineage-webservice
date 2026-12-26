@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Lineage</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<aside id="sidebar">
+	<h1>Data Lineage</h1>
+	<div class="field">
+		<label class="caption" for="search">Knoten suchen</label>
+		<input id="search" type="search" placeholder="Name oder Ort enthält …" autocomplete="off">
+	</div>
+	<div class="field">
+		<label class="caption" for="typeFilter">Typ</label>
+		<select id="typeFilter"><option value="">Alle Typen</option></select>
+	</div>
+	<div id="nodeCount" class="hint"></div>
+	<ul id="nodeList" tabindex="0"></ul>
+	<fieldset class="field">
+		<legend>Richtung</legend>
+		<label><input type="radio" name="direction" value="BOTH" checked> Beide</label>
+		<label><input type="radio" name="direction" value="UPSTREAM"> Nur Herkunft</label>
+		<label><input type="radio" name="direction" value="DOWNSTREAM"> Nur Verwendung</label>
+	</fieldset>
+	<div class="field inline">
+		<label class="caption" for="depth">Tiefe</label>
+		<input id="depth" type="number" min="0" value="0">
+		<span class="hint">0 = unbegrenzt</span>
+	</div>
+</aside>
+<main>
+	<header id="toolbar">
+		<div id="title"><span class="placeholder">Wähle links einen Knoten aus.</span></div>
+		<div class="buttons">
+			<button id="fitButton" type="button" title="Ganzen Graphen zeigen">Einpassen</button>
+			<button id="pngButton" type="button" title="Graph als PNG speichern">PNG</button>
+		</div>
+	</header>
+	<div id="graph"></div>
+	<div id="message" hidden></div>
+	<div id="legend"></div>
+	<section id="details" hidden></section>
+</main>
+<script src="lib/cytoscape.min.js"></script>
+<script src="lib/cytoscape-dagre.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

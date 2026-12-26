@@ -1,0 +1,48 @@
+package de.jlo.datalineage.web;
+
+import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class LineageControllerTest {
+
+	@Autowired
+	private MockMvc mvc;
+
+	@Test
+	void nodes() throws Exception {
+		mvc.perform(get("/api/nodes"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[*].id", hasItem("dwh/fact_sales")))
+				.andExpect(jsonPath("$[0].name").exists())
+				.andExpect(jsonPath("$[0].location").exists())
+				.andExpect(jsonPath("$[0].type").exists());
+	}
+
+	@Test
+	void lineage() throws Exception {
+		mvc.perform(get("/api/lineage").param("node", "stage/orders").param("direction", "UPSTREAM"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.root").value("stage/orders"))
+				.andExpect(jsonPath("$.nodes.length()").value(4))
+				.andExpect(jsonPath("$.edges[*].inputNode", hasItem("erp/orders")))
+				.andExpect(jsonPath("$.truncated").value(false));
+	}
+
+	@Test
+	void indexPage() throws Exception {
+		mvc.perform(get("/index.html")).andExpect(status().isOk());
+	}
+
+}

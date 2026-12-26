@@ -1,0 +1,35 @@
+-- Sample data. The tables customer and orders exist in two databases each.
+insert into nodes (id, name, location, type, responsible, description) values
+('crm/customer', 'customer', 'crm', 'Table', 'CRM Team', 'Customer master data of the CRM system.'),
+('crm/address', 'address', 'crm', 'Table', 'CRM Team', 'Postal addresses of the customers.'),
+('erp/orders', 'orders', 'erp', 'Table', 'ERP Support', 'Order headers.'),
+('erp/order_items', 'order_items', 'erp', 'Table', 'ERP Support', 'Order positions.'),
+('stage/customer', 'customer', 'stage', 'Table', 'DWH Team', 'Daily copy of crm.customer joined with the main address.'),
+('stage/orders', 'orders', 'stage', 'Table', 'DWH Team', 'Orders with their positions, recreated by every load.'),
+('dwh/dim_customer', 'dim_customer', 'dwh', 'Table', 'DWH Team', 'Customer dimension, SCD type 2.'),
+('dwh/fact_sales', 'fact_sales', 'dwh', 'Table', 'DWH Team', 'Sales per order position and day.'),
+('dwh/v_sales_by_region', 'v_sales_by_region', 'dwh', 'View', 'DWH Team', 'Sales aggregated by region of the customer.'),
+('mart/sales_report', 'sales_report', 'mart', 'Table', 'Controlling', 'Monthly sales report for the controlling department.'),
+('DWH_PROJECT/load_stage_customer', 'load_stage_customer', 'DWH_PROJECT', 'Talend Job', 'DWH Team', 'Loads the customers from CRM into the stage. Runs daily at 02:00.'),
+('DWH_PROJECT/load_stage_orders', 'load_stage_orders', 'DWH_PROJECT', 'Talend Job', 'DWH Team', 'Loads the orders from ERP into the stage.'),
+('DWH_PROJECT/build_dim_customer', 'build_dim_customer', 'DWH_PROJECT', 'Talend Job', 'DWH Team', 'Historises the customers.'),
+('DWH_PROJECT/build_fact_sales', 'build_fact_sales', 'DWH_PROJECT', 'Talend Job', 'DWH Team', 'Builds the sales facts.'),
+('reporting/export_sales_report.py', 'export_sales_report.py', 'reporting', 'Python Script', 'Controlling', 'Writes the monthly report.');
+
+insert into edges (input_node, output_node, type, name) values
+('crm/customer', 'DWH_PROJECT/load_stage_customer', 'read', 'tDBInput_1'),
+('crm/address', 'DWH_PROJECT/load_stage_customer', 'read', 'tDBInput_2'),
+('DWH_PROJECT/load_stage_customer', 'stage/customer', 'write', 'tDBOutput_1'),
+('erp/orders', 'DWH_PROJECT/load_stage_orders', 'read', 'tDBInput_1'),
+('erp/order_items', 'DWH_PROJECT/load_stage_orders', 'read', 'tDBInput_2'),
+('DWH_PROJECT/load_stage_orders', 'stage/orders', 'create', 'tCreateTable_1'),
+('DWH_PROJECT/load_stage_orders', 'stage/orders', 'write', 'tDBOutput_1'),
+('stage/customer', 'DWH_PROJECT/build_dim_customer', 'read', 'tDBInput_1'),
+('DWH_PROJECT/build_dim_customer', 'dwh/dim_customer', 'write', 'tDBOutput_1'),
+('stage/orders', 'DWH_PROJECT/build_fact_sales', 'read', 'tDBInput_1'),
+('dwh/dim_customer', 'DWH_PROJECT/build_fact_sales', 'read', 'tDBInput_2'),
+('DWH_PROJECT/build_fact_sales', 'dwh/fact_sales', 'write', 'tDBOutput_1'),
+('dwh/fact_sales', 'dwh/v_sales_by_region', 'read', 'view definition'),
+('dwh/dim_customer', 'dwh/v_sales_by_region', 'read', 'view definition'),
+('dwh/v_sales_by_region', 'reporting/export_sales_report.py', 'read', 'pandas.read_sql'),
+('reporting/export_sales_report.py', 'mart/sales_report', 'write', 'to_sql');
