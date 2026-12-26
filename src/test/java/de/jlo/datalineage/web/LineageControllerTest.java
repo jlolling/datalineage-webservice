@@ -51,6 +51,16 @@ class LineageControllerTest {
 	}
 
 	@Test
+	void favicons() throws Exception {
+		mvc.perform(get("/favicon.ico"))
+				.andExpect(status().isOk())
+				.andExpect(header().exists("ETag"));
+		mvc.perform(get("/favicon.svg"))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Content-Type", org.hamcrest.Matchers.startsWith("image/svg+xml")));
+	}
+
+	@Test
 	void indexPage() throws Exception {
 		mvc.perform(get("/index.html")).andExpect(status().isOk());
 	}
