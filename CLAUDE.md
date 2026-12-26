@@ -16,7 +16,9 @@ Spring Boot web application (Spring Boot 4.2, Java 17) that shows the data linea
 ## Structure
 - `src/main/java/de/jlo/datalineage/web/`
   - `LineageRepository`: JDBC (`JdbcTemplate`) access to the two tables, IN lists chunked at 500. Table names come from
-    `LineageProperties` (`datalineage.*`) and are checked against a regex because they are put into the SQL.
+    `LineageProperties` (`datalineage.*`): `schema` (MySQL database / PostgreSQL schema, empty = default of the
+    connection) plus `nodes-table`/`edges-table`, joined by `qualifiedNodesTable()`/`qualifiedEdgesTable()`. All
+    three are checked as plain identifiers because they are put into the SQL (no quoting).
   - `LineageService`: breadth first search, upstream (edges whose `output_node` is in the frontier) and downstream
     (edges whose `input_node` is in the frontier) separately, so the siblings of a node are not included. Depth and
     `max-nodes` limit it; then `truncated` is true. Ids missing in `nodes` become `LineageNode.unknown(id)`.

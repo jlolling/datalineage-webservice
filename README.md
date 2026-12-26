@@ -83,8 +83,22 @@ and arguments (`--spring.datasource.url=...`) override both.
 | `spring.datasource.username`          | `lineage`                             |                                                        |
 | `spring.datasource.password`          | `lineage`                             |                                                        |
 | `spring.datasource.driver-class-name` | from the URL                          | only needed if the driver is not detected from the URL |
-| `datalineage.nodes-table`             | `nodes`                               | table name, may contain the schema: `lineage.nodes`     |
-| `datalineage.edges-table`             | `edges`                               |                                                        |
+| `datalineage.schema`                  | empty                                 | database (MySQL) or schema (PostgreSQL) of the tables; empty: the default of the connection |
+| `datalineage.nodes-table`             | `nodes`                               | name of the nodes table, without schema                 |
+| `datalineage.edges-table`             | `edges`                               | name of the edges table, without schema                 |
+
+Example for an existing MySQL server where the tables are in the database `lineage_prod`, which is not the database
+of the connection (`config/database.properties`):
+
+```properties
+spring.datasource.url=jdbc:mysql://dbserver:3306/
+spring.datasource.username=lineage_reader
+spring.datasource.password=secret
+datalineage.schema=lineage_prod
+```
+
+The application then reads `lineage_prod.nodes` and `lineage_prod.edges` and needs only `SELECT` on them. It logs
+the table names it uses at startup. Schema and table names must be plain names (letters, digits, `_`, `$`).
 
 The MySQL driver is included in the jar. For another database put its driver jar into a folder and add the folder
 with `loader.path`:

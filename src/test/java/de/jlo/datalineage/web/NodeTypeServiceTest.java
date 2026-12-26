@@ -23,11 +23,11 @@ class NodeTypeServiceTest {
 	Path dir;
 
 	private NodeTypeService service(Path file) {
-		return new NodeTypeService(JSON, new LineageProperties("nodes", "edges", 2000, file.toString()));
+		return new NodeTypeService(JSON, new LineageProperties("", "nodes", "edges", 2000, file.toString()));
 	}
 
 	private static NodeTypeConfig parse(String json) {
-		return new NodeTypeService(JSON, new LineageProperties("nodes", "edges", 2000, "none"))
+		return new NodeTypeService(JSON, new LineageProperties("", "nodes", "edges", 2000, "none"))
 				.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
 	}
 

@@ -29,9 +29,9 @@ public class LineageRepository {
 
 	public LineageRepository(JdbcTemplate jdbc, LineageProperties properties) {
 		this.jdbc = jdbc;
-		this.nodesTable = properties.nodesTable();
-		this.nodesSelect = "select id, name, location, type, responsible, description from " + properties.nodesTable();
-		this.edgesSelect = "select input_node, output_node, type, name from " + properties.edgesTable();
+		this.nodesTable = properties.qualifiedNodesTable();
+		this.nodesSelect = "select id, name, location, type, responsible, description from " + nodesTable;
+		this.edgesSelect = "select input_node, output_node, type, name from " + properties.qualifiedEdgesTable();
 	}
 
 	public int countNodes() {
