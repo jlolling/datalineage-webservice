@@ -85,6 +85,10 @@ Layout `/opt/datalineage-webservice` (jar renamed to `datalineage-webservice.jar
 directory. `SuccessExitStatus=143` (Java after SIGTERM). User is created with `useradd` (not `adduser`, which is
 missing on minimal systems). Tested in a Debian 13 container with systemd as PID 1: enable, boot start, crash
 restart, clean stop, user, environment file, log directory.
+`deploy/debian/nginx-datalineage.conf`: HTTPS reverse proxy to `127.0.0.1:8080`, HTTP redirects to HTTPS, HSTS.
+No `http2 on;` (needs nginx 1.25.1, Debian 12 has 1.22). Tested with nginx 1.22 and 1.26 (config test, redirect,
+page and API over HTTPS). Works behind a proxy without changes because the page uses only relative URLs; keep it so
+(also under a sub path).
 
 ## Build and run
 ```bash
