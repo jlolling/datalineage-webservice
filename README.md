@@ -117,6 +117,41 @@ Update: copy the new jar to `/opt/datalineage-webservice/datalineage-webservice.
 The service runs as user `datalineage`, may only write its log directory and gets restarted 10 seconds after a crash.
 Changes to the unit itself: `systemctl edit datalineage-webservice` (keeps them when the file is replaced).
 
+## HTTPS with nginx
+
+The application itself speaks plain HTTP. For HTTPS put nginx in front of it on the same server:
+[deploy/debian/nginx-datalineage.conf](deploy/debian/nginx-datalineage.conf) redirects HTTP to HTTPS and passes the
+requests on to `http://127.0.0.1:8080`. It works with nginx 1.22 (Debian 12) and 1.26 (Debian 13).
+
+```bash
+apt install nginx
+cp deploy/debian/nginx-datalineage.conf /etc/nginx/sites-available/datalineage
+# edit: server_name (twice), ssl_certificate, ssl_certificate_key
+ln -s /etc/nginx/sites-available/datalineage /etc/nginx/sites-enabled/
+nginx -t && systemctl reload nginx
+```
+
+Then let the application listen only locally, so it can be reached only through nginx. In
+`/etc/default/datalineage-webservice`:
+
+```bash
+APP_ARGS="--server.address=127.0.0.1"
+```
+
+and `systemctl restart datalineage-webservice`.
+
+The certificate:
+
+- Internal server name (e.g. `lineage.firma.local`): ask your IT for a certificate of the internal certificate
+  authority; the company computers trust it already. Put the certificate with the intermediate certificates into
+  `/etc/ssl/certs/lineage.crt` and the key into `/etc/ssl/private/lineage.key` (`chmod 600`, owner root).
+- Public DNS name: Let's Encrypt with `apt install certbot python3-certbot-nginx` and `certbot --nginx`.
+- A self-signed certificate is only good for trying it out, browsers warn about it.
+
+The configuration sends `Strict-Transport-Security`, so browsers use only HTTPS for this name once they have seen it.
+Remove that line if the same name must still work without HTTPS. If your company already runs a central reverse
+proxy, an entry there pointing to port 8080 of the server is enough (then do not restrict `server.address`).
+
 ## Database connection (generic JDBC)
 
 The connection is configured in its own file `database.properties`. The copy in the jar
