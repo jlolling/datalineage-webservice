@@ -14,7 +14,9 @@ insert into nodes (id, name, location, type, responsible, description) values
 ('DWH_PROJECT/load_stage_orders', 'load_stage_orders', 'DWH_PROJECT', 'Talend Job', 'DWH Team', 'Loads the orders from ERP into the stage.'),
 ('DWH_PROJECT/build_dim_customer', 'build_dim_customer', 'DWH_PROJECT', 'Talend Job', 'DWH Team', 'Historises the customers.'),
 ('DWH_PROJECT/build_fact_sales', 'build_fact_sales', 'DWH_PROJECT', 'Talend Job', 'DWH Team', 'Builds the sales facts.'),
-('reporting/export_sales_report.py', 'export_sales_report.py', 'reporting', 'Python Script', 'Controlling', 'Writes the monthly report.');
+('reporting/export_sales_report.py', 'export_sales_report.py', 'reporting', 'Python Script', 'Controlling', 'Writes the monthly report.'),
+('dwh_scripts/create_views.sql', 'create_views.sql', 'dwh_scripts', 'SQL Script', 'DWH Team', 'Creates the views of the DWH.'),
+('tableau/Sales Dashboard', 'Sales Dashboard', 'tableau', 'Report', 'Controlling', 'Tableau dashboard with the monthly sales per region.');
 
 insert into edges (input_node, output_node, type, name) values
 ('crm/customer', 'DWH_PROJECT/load_stage_customer', 'read', 'tDBInput_1'),
@@ -29,7 +31,9 @@ insert into edges (input_node, output_node, type, name) values
 ('stage/orders', 'DWH_PROJECT/build_fact_sales', 'read', 'tDBInput_1'),
 ('dwh/dim_customer', 'DWH_PROJECT/build_fact_sales', 'read', 'tDBInput_2'),
 ('DWH_PROJECT/build_fact_sales', 'dwh/fact_sales', 'write', 'tDBOutput_1'),
+('dwh_scripts/create_views.sql', 'dwh/v_sales_by_region', 'create', 'create view'),
 ('dwh/fact_sales', 'dwh/v_sales_by_region', 'read', 'view definition'),
 ('dwh/dim_customer', 'dwh/v_sales_by_region', 'read', 'view definition'),
 ('dwh/v_sales_by_region', 'reporting/export_sales_report.py', 'read', 'pandas.read_sql'),
-('reporting/export_sales_report.py', 'mart/sales_report', 'write', 'to_sql');
+('reporting/export_sales_report.py', 'mart/sales_report', 'write', 'to_sql'),
+('mart/sales_report', 'tableau/Sales Dashboard', 'read', 'data source');

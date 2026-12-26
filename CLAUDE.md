@@ -8,20 +8,43 @@ Spring Boot web application (Spring Boot 4.2, Java 17) that shows the data linea
 - `nodes(id, name, location, type, responsible, description)`: `id` is composed of location and name and is the only
   key; the same `name` can exist in several locations. The application never builds ids, it only compares them.
 - `edges(input_node, output_node, type, name)`: `input_node`/`output_node` are node ids, direction = data flow.
-- DDL and sample data: `docker/mysql/init/` (used by the MySQL container and by the tests).
+- DDL: `src/main/resources/sql/mysql/create_tables.sql` (single source: mounted into the MySQL container and used by
+  the tests on H2 in MySQL mode) and `src/main/resources/sql/postgresql/create_tables.sql` (`if not exists`,
+  repeatable). A change to the tables must be made in both. No foreign keys from edges to nodes on purpose.
+- Sample data: `docker/mysql/init/02-sample-data.sql` (plain inserts, also runs on PostgreSQL).
 
 ## Structure
 - `src/main/java/de/jlo/datalineage/web/`
   - `LineageRepository`: JDBC (`JdbcTemplate`) access to the two tables, IN lists chunked at 500. Table names come from
-    `LineageProperties` (`datalineage.*`) and are checked against a regex because they are put into the SQL.
+    `LineageProperties` (`datalineage.*`): `schema` (MySQL database / PostgreSQL schema, empty = default of the
+    connection) plus `nodes-table`/`edges-table`, joined by `qualifiedNodesTable()`/`qualifiedEdgesTable()`. All
+    three are checked as plain identifiers because they are put into the SQL (no quoting).
   - `LineageService`: breadth first search, upstream (edges whose `output_node` is in the frontier) and downstream
     (edges whose `input_node` is in the frontier) separately, so the siblings of a node are not included. Depth and
     `max-nodes` limit it; then `truncated` is true. Ids missing in `nodes` become `LineageNode.unknown(id)`.
-  - `LineageController`: `GET /api/nodes`, `GET /api/lineage?node=<id>`.
+  - `LineageController`: `GET /api/nodes`, `GET /api/lineage?node=<id>`, `GET /api/node-types`.
+  - `NodeTypeService` / `NodeTypeConfig` / `NodeType`: look of the node types from `node-types.json` (external
+    `datalineage.node-types-file`, default `./config/node-types.json`, else the one in the jar), read on every call,
+    validated (shape name, `#rrggbb`, non-empty `match`); an invalid external file falls back to the built-in one.
 - `src/main/resources/static/`: the page (`index.html`, `app.js`, `app.css`), plain JavaScript without a build step.
   `lib/` holds Cytoscape.js and cytoscape-dagre as downloaded files (no CDN, so it works in closed networks).
-  Node types get their look from `NODE_STYLES` in `app.js` (matched by keyword in the type, case ignored). Layout
-  spacing: dagre `nodeSep`/`rankSep`/`edgeSep` in `drawGraph`.
+  `app.js` loads `/api/node-types` before the nodes; matching: first entry with a keyword contained in the type
+  (case ignored), else `default`. Own shapes (`cylinder`, `process`, `document`, `report`) are polygons in `CUSTOM_SHAPES`
+  (points -1..1, y down); such nodes get `shape: polygon` in their data plus `shapeName`, and a style per shape name
+  sets `shape-polygon-points`. `cylinder` also gets the front edge of its lid as SVG background image
+  (`cylinderLid`, data field `lid`, one per color) and is taller (`CYLINDER_HEIGHT`). A new own shape needs an entry there (and in the README list). Layout spacing:
+  dagre `nodeSep`/`rankSep`/`edgeSep` in `drawGraph`.
+
+## Languages (i18n)
+- Texts: `src/main/resources/messages.properties` (English, fallback) and `messages_<lang>.properties` (UTF-8),
+  Spring `MessageSource` with `spring.messages.fallback-to-system-locale=false` (otherwise an English browser on a
+  German server would get German). `MessagesController` (`GET /api/messages`) returns all keys of
+  `messages.properties` resolved for the `Accept-Language` locale, raw (placeholders `{0}` are replaced in the
+  browser), with `Content-Language` and `Vary: Accept-Language`. `app.language` names the language of the file.
+- Page: `index.html` uses `data-i18n`, `data-i18n-placeholder`, `data-i18n-title`; `app.js` uses `t(key, ...args)`
+  and `tCount(key, n)` (key `.one` for 1). Messages and node types load before the nodes.
+- A new text needs its key in every language file; `MessagesTest` fails otherwise (it also scans `index.html` and
+  `app.js` for used keys, comment lines in `app.js` are ignored).
 
 ## Database
 Generic JDBC via `spring.datasource.*`, kept in `src/main/resources/database.properties` (defaults for the MySQL
@@ -33,7 +56,7 @@ H2 is test scope only. `DatabaseCheck` logs the database and the node count at s
 application if it fails.
 
 `docker-compose.yml`: compose project `datalineage-webservice`, MySQL 9.7, database/user/password `lineage`, port
-`${MYSQL_PORT:-3306}`. Init scripts run only when the volume is new (`docker compose down -v` to reload).
+`${MYSQL_PORT:-3306}`. The table script and the sample data run only when the volume is new (`docker compose down -v` to reload).
 
 ## Logging
 Log4j2: `spring-boot-starter-logging` is excluded from every starter in `pom.xml` (also the test starters), and
@@ -46,6 +69,10 @@ Tests use `src/test/resources/log4j2-test.xml` (console only, no files).
   (`spring.web.resources.cache.*` in `application.properties`) and `WebConfig` registers a `ShallowEtagHeaderFilter`
   with `Cache-Control: no-cache`. Never put `/` into that filter: `/` is forwarded to `index.html` and the filter
   then sends an empty body. `StartPageTest` checks `/` against a real server (MockMvc does not run the forward).
+- `index.html` is filtered by Maven (only this file, see `<resources>` in `pom.xml`): `@build.version@` (build
+  time) is appended to the URLs of `app.js`, `app.css` and `lib/*`, so a new build is always loaded under new URLs.
+  This was needed because Safari kept copies cached from before the `no-cache` change and never asked again.
+  Keep `?v=@build.version@` on every script or style added to `index.html`.
 - The page declares `color-scheme: only light` (meta tag and CSS); without it Safari and Chrome darken it in macOS
   dark mode. Node fills are opaque tints (`tint()` in `app.js`), not transparent colors.
 
@@ -55,6 +82,6 @@ docker compose up -d --wait
 mvn clean install -Dmaven.install.skip=true
 java -jar target/datalineage-webservice-0.1.0.jar     # http://localhost:8080/
 ```
-Tests run on H2 in MySQL mode with the scripts from `docker/mysql/init` plus `src/test/resources/test-data.sql`
+Tests run on H2 in MySQL mode with `sql/mysql/create_tables.sql`, the sample data plus `src/test/resources/test-data.sql`
 (a cycle and an id missing in `nodes`). Each Spring test context gets its own H2 database (`${random.uuid}`);
 otherwise the second context fails on `create table`.

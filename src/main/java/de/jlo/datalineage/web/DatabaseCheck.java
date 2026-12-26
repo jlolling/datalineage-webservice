@@ -41,10 +41,10 @@ public class DatabaseCheck implements ApplicationRunner {
 			return;
 		}
 		try {
-			LOG.info("Lineage tables {} and {}: {} nodes", properties.nodesTable(), properties.edgesTable(),
+			LOG.info("Lineage tables {} and {}: {} nodes", properties.qualifiedNodesTable(), properties.qualifiedEdgesTable(),
 					repository.countNodes());
 		} catch (Exception e) {
-			LOG.error("Cannot read the lineage tables {} and {}: {}", properties.nodesTable(), properties.edgesTable(),
+			LOG.error("Cannot read the lineage tables {} and {}: {}", properties.qualifiedNodesTable(), properties.qualifiedEdgesTable(),
 					e.getMessage(), e);
 		}
 	}

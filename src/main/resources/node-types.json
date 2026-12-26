@@ -1,0 +1,11 @@
+{
+	"types": [
+		{ "match": ["job"],              "shape": "process",   "color": "#2f6fdf" },
+		{ "match": ["view"],             "shape": "cylinder",  "color": "#8a5cf6" },
+		{ "match": ["table"],            "shape": "cylinder",  "color": "#1f9d6b" },
+		{ "match": ["report"],           "shape": "report",    "color": "#d6336c" },
+		{ "match": ["sql"],              "shape": "document",  "color": "#5c940d" },
+		{ "match": ["script", "python"], "shape": "document",  "color": "#d99a00" }
+	],
+	"default": { "shape": "ellipse", "color": "#8a94a6" }
+}

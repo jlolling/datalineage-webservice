@@ -35,13 +35,20 @@ Edges point in the direction the data flows: a job that reads a table is `table 
 table is `job -> table` (`write`, `create`). Nodes that appear in `edges` but not in `nodes` are shown with their id
 as name and the type `unknown`.
 
-The DDL is in [docker/mysql/init/01-schema.sql](docker/mysql/init/01-schema.sql).
+Scripts that create the tables (with comments on every column):
+
+- MySQL 8.0 or later: [src/main/resources/sql/mysql/create_tables.sql](src/main/resources/sql/mysql/create_tables.sql)
+- PostgreSQL: [src/main/resources/sql/postgresql/create_tables.sql](src/main/resources/sql/postgresql/create_tables.sql)
+  (creates the tables in the current schema, can be run again)
+
+There are no foreign keys from `edges` to `nodes` on purpose, so an edge can refer to a node that is not yet known.
+For PostgreSQL add its JDBC driver with `-Dloader.path` (see below).
 
 ## MySQL database in Docker
 
 `docker-compose.yml` starts MySQL 9.7 (compose project `datalineage-webservice`, container `datalineage-mysql`) with
-the database `lineage`, user `lineage`, password `lineage`. On the first start it creates the tables and loads sample
-data (scripts in `docker/mysql/init`).
+the database `lineage`, user `lineage`, password `lineage`. On the first start it creates the tables with
+`src/main/resources/sql/mysql/create_tables.sql` and loads the sample data from `docker/mysql/init/02-sample-data.sql`.
 
 ```bash
 docker compose up -d --wait     # start
@@ -76,8 +83,22 @@ and arguments (`--spring.datasource.url=...`) override both.
 | `spring.datasource.username`          | `lineage`                             |                                                        |
 | `spring.datasource.password`          | `lineage`                             |                                                        |
 | `spring.datasource.driver-class-name` | from the URL                          | only needed if the driver is not detected from the URL |
-| `datalineage.nodes-table`             | `nodes`                               | table name, may contain the schema: `lineage.nodes`     |
-| `datalineage.edges-table`             | `edges`                               |                                                        |
+| `datalineage.schema`                  | empty                                 | database (MySQL) or schema (PostgreSQL) of the tables; empty: the default of the connection |
+| `datalineage.nodes-table`             | `nodes`                               | name of the nodes table, without schema                 |
+| `datalineage.edges-table`             | `edges`                               | name of the edges table, without schema                 |
+
+Example for an existing MySQL server where the tables are in the database `lineage_prod`, which is not the database
+of the connection (`config/database.properties`):
+
+```properties
+spring.datasource.url=jdbc:mysql://dbserver:3306/
+spring.datasource.username=lineage_reader
+spring.datasource.password=secret
+datalineage.schema=lineage_prod
+```
+
+The application then reads `lineage_prod.nodes` and `lineage_prod.edges` and needs only `SELECT` on them. It logs
+the table names it uses at startup. Schema and table names must be plain names (letters, digits, `_`, `$`).
 
 The MySQL driver is included in the jar. For another database put its driver jar into a folder and add the folder
 with `loader.path`:
@@ -89,6 +110,55 @@ java -Dloader.path=drivers -Ddatalineage.database-config=/etc/datalineage/databa
 
 Other settings in `application.properties`: `server.port` (8080), `datalineage.max-nodes` (2000, the graph stops
 growing at this number of nodes).
+
+## Node types: shape and color
+
+The look of the node types is configured in `node-types.json`. The copy in the jar
+([src/main/resources/node-types.json](src/main/resources/node-types.json)) holds the defaults. An external file
+`config/node-types.json` (setting `datalineage.node-types-file`) with the same structure replaces it. It is read
+again on every page load, so a change needs no restart. If the external file has errors, they are logged and the
+built-in configuration is used.
+
+```json
+{
+	"types": [
+		{ "match": ["job"],              "shape": "process",   "color": "#2f6fdf" },
+		{ "match": ["view"],             "shape": "cylinder",  "color": "#8a5cf6" },
+		{ "match": ["table"],            "shape": "cylinder",  "color": "#1f9d6b" },
+		{ "match": ["report"],           "shape": "report",    "color": "#d6336c" },
+		{ "match": ["sql"],              "shape": "document",  "color": "#5c940d" },
+		{ "match": ["script", "python"], "shape": "document",  "color": "#d99a00" }
+	],
+	"default": { "shape": "ellipse", "color": "#8a94a6" }
+}
+```
+
+- `match`: keywords. A node gets the entry if its `type` contains one of them (case ignored). The entries are
+  checked in their order and the first match wins, so put more specific entries first (e.g. `sql` before
+  `script`, otherwise an `SQL Script` would get the look of the other scripts).
+- `default`: used for all nodes that match no entry (also for `unknown`).
+- `color`: `#rrggbb`, used for the border; the fill is a light tint of it.
+- `shape`: one shape name:
+  - own shapes: `cylinder` (database drum), `process` (process arrow), `document` (sheet with a folded corner), `report` (sheet with a wavy
+    bottom edge, the flowchart symbol for a report)
+  - shapes of Cytoscape.js: `rectangle`, `round-rectangle`, `bottom-round-rectangle`, `cut-rectangle`, `ellipse`,
+    `barrel`, `triangle`, `round-triangle`, `diamond`, `round-diamond`, `pentagon`, `round-pentagon`, `hexagon`,
+    `round-hexagon`, `concave-hexagon`, `heptagon`, `round-heptagon`, `octagon`, `round-octagon`, `rhomboid`,
+    `right-rhomboid`, `tag`, `round-tag`, `star`, `vee`
+
+  An unknown name is shown as `ellipse` (with a warning in the browser console).
+
+## Languages
+
+The texts of the page come from `src/main/resources/messages_<lang>.properties` (UTF-8) and are chosen by the
+language set in the browser (`Accept-Language`). Included: English (`messages.properties`, also used for every
+language without its own file) and German (`messages_de.properties`).
+
+Another language: copy `messages_de.properties` to e.g. `messages_fr.properties`, translate the values, set
+`app.language=fr` and rebuild. `{0}`, `{1}` are replaced by values; keys ending with `.one` are used for the number 1.
+The test `MessagesTest` checks that all language files have the same keys and that every key used in the page exists.
+
+Data from the database (names, types, descriptions, edge types) is shown as it is stored.
 
 ## Logging
 
@@ -115,6 +185,8 @@ At startup the application logs which database it is connected to and how many n
 
 ## REST API
 
+- `GET /api/messages`: the texts of the page in the language of the `Accept-Language` header
+- `GET /api/node-types`: the content of `node-types.json`
 - `GET /api/nodes`: all nodes `[{"id", "name", "location", "type", "responsible", "description"}]`
 - `GET /api/lineage?node=<id>&direction=BOTH|UPSTREAM|DOWNSTREAM&depth=<n>`:
   `{"root": <id>, "nodes": [...], "edges": [{"inputNode", "outputNode", "type", "name"}], "truncated": false}`

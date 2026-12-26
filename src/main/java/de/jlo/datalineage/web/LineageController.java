@@ -12,9 +12,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class LineageController {
 
 	private final LineageService service;
+	private final NodeTypeService nodeTypeService;
 
-	public LineageController(LineageService service) {
+	public LineageController(LineageService service, NodeTypeService nodeTypeService) {
 		this.service = service;
+		this.nodeTypeService = nodeTypeService;
+	}
+
+	/** look (shape, color) of the node types, from node-types.json */
+	@GetMapping("/node-types")
+	public NodeTypeConfig nodeTypes() {
+		return nodeTypeService.load();
 	}
 
 	/** all nodes for the selection list */
