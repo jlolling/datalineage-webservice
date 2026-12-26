@@ -73,6 +73,10 @@ Tests use `src/test/resources/log4j2-test.xml` (console only, no files).
   time) is appended to the URLs of `app.js`, `app.css` and `lib/*`, so a new build is always loaded under new URLs.
   This was needed because Safari kept copies cached from before the `no-cache` change and never asked again.
   Keep `?v=@build.version@` on every script or style added to `index.html`.
+- Favicon: `static/favicon.svg` is the source (red dot with an arrow going out), `static/favicon.ico` (16, 32, 48 px,
+  PNG entries) is rendered from it. After changing the SVG regenerate the ICO, e.g.
+  `magick favicon.svg -background none -define icon:auto-resize=48,32,16 favicon.ico`. Both are linked in
+  `index.html` with `?v=@build.version@`.
 - The page declares `color-scheme: only light` (meta tag and CSS); without it Safari and Chrome darken it in macOS
   dark mode. Node fills are opaque tints (`tint()` in `app.js`), not transparent colors.
 

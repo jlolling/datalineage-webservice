@@ -16,7 +16,7 @@ public class WebConfig {
 	@Bean
 	public FilterRegistrationBean<ShallowEtagHeaderFilter> etagFilter() {
 		FilterRegistrationBean<ShallowEtagHeaderFilter> registration = new FilterRegistrationBean<>(new ShallowEtagHeaderFilter());
-		registration.addUrlPatterns("/index.html", "/app.js", "/app.css", "/lib/*");
+		registration.addUrlPatterns("/index.html", "/app.js", "/app.css", "/favicon.ico", "/favicon.svg", "/lib/*");
 		return registration;
 	}
 

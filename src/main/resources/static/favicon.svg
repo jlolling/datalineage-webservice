@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+	<!-- red dot with an arrow going out: a node and its data flow -->
+	<circle cx="10" cy="16" r="7" fill="#d92d20"/>
+	<path d="M15 16 H24" stroke="#d92d20" stroke-width="3.2" stroke-linecap="round"/>
+	<path d="M22 10 L30 16 L22 22 Z" fill="#d92d20"/>
+</svg>

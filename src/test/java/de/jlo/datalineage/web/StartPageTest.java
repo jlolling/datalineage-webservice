@@ -33,6 +33,7 @@ class StartPageTest {
 		// scripts and styles carry the build version, so browsers never use an old cached copy
 		assertTrue(response.body().matches("(?s).*<script src=\"app\\.js\\?v=\\d{14}\"></script>.*"), response.body());
 		assertTrue(response.body().matches("(?s).*href=\"app\\.css\\?v=\\d{14}\".*"), response.body());
+		assertTrue(response.body().matches("(?s).*<link rel=\"icon\" href=\"favicon\\.ico\\?v=\\d{14}\".*"), response.body());
 	}
 
 }
