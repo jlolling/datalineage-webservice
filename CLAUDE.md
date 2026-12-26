@@ -80,6 +80,11 @@ Tests use `src/test/resources/log4j2-test.xml` (console only, no files).
 - The page declares `color-scheme: only light` (meta tag and CSS); without it Safari and Chrome darken it in macOS
   dark mode. Node fills are opaque tints (`tint()` in `app.js`), not transparent colors.
 
+## Screenshots in the README
+`doc/images/*.png` (1600x900): headless Chrome against the running application with the sample data, controlled
+over the DevTools protocol (`state.cy` for fit and `emit('tap')` for the detail panel, `Accept-Language: de-DE` for
+the German one). Retake them after visible changes to the page.
+
 ## Deployment (Debian, systemd)
 `deploy/debian/datalineage-webservice.service` (unit) and `datalineage-webservice.default` (becomes
 `/etc/default/datalineage-webservice`: `JAVA_OPTS`, `APP_ARGS`, unbraced in `ExecStart` so systemd splits them).
