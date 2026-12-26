@@ -68,6 +68,55 @@ java -jar target/datalineage-webservice-0.1.0.jar
 
 Then open http://localhost:8080/. Without further settings it connects to the MySQL container.
 
+## Running as a service on Debian
+
+[deploy/debian](deploy/debian) contains a systemd unit, so the service starts with the server and is restarted if it
+fails. Tested on Debian 13 with OpenJDK 21 (Java 17 or later is required).
+
+Layout on the server:
+
+| Path                                                    | Content                                            |
+|---------------------------------------------------------|----------------------------------------------------|
+| `/opt/datalineage-webservice/datalineage-webservice.jar` | the application                                    |
+| `/opt/datalineage-webservice/config/database.properties` | database connection (see below)                    |
+| `/opt/datalineage-webservice/config/node-types.json`     | optional: look of the node types                   |
+| `/opt/datalineage-webservice/drivers/`                   | optional: JDBC drivers of other databases          |
+| `/etc/default/datalineage-webservice`                    | optional: `JAVA_OPTS` (memory ...) and `APP_ARGS` (e.g. `--server.port=8090`) |
+| `/var/log/datalineage-webservice/`                       | log files (created by systemd)                     |
+
+Installation (as root):
+
+```bash
+apt install openjdk-21-jre-headless
+useradd --system --user-group --home-dir /opt/datalineage-webservice --no-create-home \
+  --shell /usr/sbin/nologin datalineage
+mkdir -p /opt/datalineage-webservice/config /opt/datalineage-webservice/drivers
+install -m 644 datalineage-webservice-0.1.0.jar /opt/datalineage-webservice/datalineage-webservice.jar
+
+# database connection, readable only by root and the service
+cp src/main/resources/database.properties /opt/datalineage-webservice/config/   # then edit it
+chown root:datalineage /opt/datalineage-webservice/config/database.properties
+chmod 640 /opt/datalineage-webservice/config/database.properties
+
+install -m 644 deploy/debian/datalineage-webservice.default /etc/default/datalineage-webservice
+install -m 644 deploy/debian/datalineage-webservice.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now datalineage-webservice
+```
+
+Operation:
+
+```bash
+systemctl status datalineage-webservice
+systemctl restart datalineage-webservice        # after a change of config/ or /etc/default/...
+journalctl -u datalineage-webservice -f         # console output
+tail -f /var/log/datalineage-webservice/datalineage-webservice.log
+```
+
+Update: copy the new jar to `/opt/datalineage-webservice/datalineage-webservice.jar` and restart the service.
+The service runs as user `datalineage`, may only write its log directory and gets restarted 10 seconds after a crash.
+Changes to the unit itself: `systemctl edit datalineage-webservice` (keeps them when the file is replaced).
+
 ## Database connection (generic JDBC)
 
 The connection is configured in its own file `database.properties`. The copy in the jar

@@ -76,6 +76,16 @@ Tests use `src/test/resources/log4j2-test.xml` (console only, no files).
 - The page declares `color-scheme: only light` (meta tag and CSS); without it Safari and Chrome darken it in macOS
   dark mode. Node fills are opaque tints (`tint()` in `app.js`), not transparent colors.
 
+## Deployment (Debian, systemd)
+`deploy/debian/datalineage-webservice.service` (unit) and `datalineage-webservice.default` (becomes
+`/etc/default/datalineage-webservice`: `JAVA_OPTS`, `APP_ARGS`, unbraced in `ExecStart` so systemd splits them).
+Layout `/opt/datalineage-webservice` (jar renamed to `datalineage-webservice.jar`, `config/`, `drivers/` via
+`-Dloader.path`), working directory there so `./config/...` resolves; logs via `LogsDirectory` and
+`--logging.file.path=/var/log/datalineage-webservice`. `ProtectSystem=strict`: the service can only write its log
+directory. `SuccessExitStatus=143` (Java after SIGTERM). User is created with `useradd` (not `adduser`, which is
+missing on minimal systems). Tested in a Debian 13 container with systemd as PID 1: enable, boot start, crash
+restart, clean stop, user, environment file, log directory.
+
 ## Build and run
 ```bash
 docker compose up -d --wait

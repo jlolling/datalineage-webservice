@@ -1,0 +1,10 @@
+# Settings of datalineage-webservice for systemd, installed as /etc/default/datalineage-webservice.
+# After a change: systemctl restart datalineage-webservice
+
+# Options of the Java VM (memory, time zone ...)
+JAVA_OPTS="-Xms128m -Xmx512m -Duser.timezone=Europe/Berlin"
+
+# Arguments of the application, e.g. another port or another place for the database configuration.
+# The database connection itself belongs into /opt/datalineage-webservice/config/database.properties.
+#APP_ARGS="--server.port=8090"
+APP_ARGS=""
