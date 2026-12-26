@@ -6,6 +6,22 @@ Web application that shows data lineage as a graph. It reads the tables `nodes` 
 You pick a node from a list, and the page shows everything that flows into the node (its origin) and everything that
 flows out of it (where it is used), across any number of steps.
 
+## Screenshots
+
+The lineage of the view `v_sales_by_region` (sample data, depth 2): where its data comes from on the left, where it
+is used on the right. Shape and color show the type of a node.
+
+![Lineage of a view in both directions](doc/images/lineage.png)
+
+A click on a node shows its details with its inputs and outputs and highlights its neighbours.
+
+![Details of a Talend job](doc/images/node-details.png)
+
+The search narrows down the list of nodes. The page uses the language of the browser, here German, showing only the
+origin of a table.
+
+![German page with search and origin only](doc/images/search-german.png)
+
 ## Database tables
 
 `nodes`
