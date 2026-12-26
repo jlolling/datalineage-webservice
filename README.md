@@ -1,0 +1,125 @@
+# datalineage-webservice
+
+Web application that shows data lineage as a graph. It reads the tables `nodes` and `edges`, which are filled by
+[datalineage-analyse](https://github.com/jlolling/datalineage-analyse).
+
+You pick a node from a list, and the page shows everything that flows into the node (its origin) and everything that
+flows out of it (where it is used), across any number of steps.
+
+## Database tables
+
+`nodes`
+
+| Column        | Meaning                                                                                   |
+|---------------|-------------------------------------------------------------------------------------------|
+| `id`          | unique key, composed of location and name (e.g. `dwh/dim_customer`); the edges refer to it |
+| `name`        | name that is displayed                                                                    |
+| `location`    | where the node lives, e.g. the database of a table or the Talend project of a job          |
+| `type`        | e.g. `Talend Job`, `Table`, `View`, `Python Script`                                       |
+| `responsible` | who to ask about the node                                                                 |
+| `description` | free text                                                                                 |
+
+`edges`
+
+| Column        | Meaning                                         |
+|---------------|-------------------------------------------------|
+| `input_node`  | id of the node the data comes from              |
+| `output_node` | id of the node the data goes to                 |
+| `type`        | `read`, `write`, `create`                       |
+| `name`        | optional description, e.g. the component        |
+
+The same name can exist in several locations (e.g. a table `customer` in two databases); these are different nodes
+with different ids. The application only compares ids and does not build them itself.
+
+Edges point in the direction the data flows: a job that reads a table is `table -> job` (`read`), a job that writes a
+table is `job -> table` (`write`, `create`). Nodes that appear in `edges` but not in `nodes` are shown with their id
+as name and the type `unknown`.
+
+The DDL is in [docker/mysql/init/01-schema.sql](docker/mysql/init/01-schema.sql).
+
+## MySQL database in Docker
+
+`docker-compose.yml` starts MySQL 9.7 (compose project `datalineage-webservice`, container `datalineage-mysql`) with
+the database `lineage`, user `lineage`, password `lineage`. On the first start it creates the tables and loads sample
+data (scripts in `docker/mysql/init`).
+
+```bash
+docker compose up -d --wait     # start
+docker compose down             # stop, the data is kept in the volume
+docker compose down -v          # stop and delete the data; the next start loads the sample data again
+MYSQL_PORT=3307 docker compose up -d   # if port 3306 is taken
+```
+
+## Start the application
+
+Requires Java 17 or later.
+
+```bash
+mvn clean install -Dmaven.install.skip=true
+java -jar target/datalineage-webservice-0.1.0.jar
+```
+
+Then open http://localhost:8080/. Without further settings it connects to the MySQL container.
+
+## Database connection (generic JDBC)
+
+The connection is configured in its own file `database.properties`. The copy in the jar
+([src/main/resources/database.properties](src/main/resources/database.properties)) holds the defaults for the MySQL
+container. To use another database without rebuilding, copy the file to `config/database.properties` in the folder
+you start the application from, or give its path with `-Ddatalineage.database-config=<path>`, and edit it there.
+Its values override the defaults. Environment variables (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_PASSWORD`, ...)
+and arguments (`--spring.datasource.url=...`) override both.
+
+| Property                              | Default                               | Meaning                                                |
+|---------------------------------------|---------------------------------------|--------------------------------------------------------|
+| `spring.datasource.url`               | `jdbc:mysql://localhost:3306/lineage` | JDBC URL                                               |
+| `spring.datasource.username`          | `lineage`                             |                                                        |
+| `spring.datasource.password`          | `lineage`                             |                                                        |
+| `spring.datasource.driver-class-name` | from the URL                          | only needed if the driver is not detected from the URL |
+| `datalineage.nodes-table`             | `nodes`                               | table name, may contain the schema: `lineage.nodes`     |
+| `datalineage.edges-table`             | `edges`                               |                                                        |
+
+The MySQL driver is included in the jar. For another database put its driver jar into a folder and add the folder
+with `loader.path`:
+
+```bash
+java -Dloader.path=drivers -Ddatalineage.database-config=/etc/datalineage/database.properties \
+  -jar target/datalineage-webservice-0.1.0.jar
+```
+
+Other settings in `application.properties`: `server.port` (8080), `datalineage.max-nodes` (2000, the graph stops
+growing at this number of nodes).
+
+## Logging
+
+Logging uses Log4j2 (instead of Logback), configured in
+[src/main/resources/log4j2-spring.xml](src/main/resources/log4j2-spring.xml): console and a daily rolling file
+`logs/datalineage-webservice.log` (gzip, kept for 14 days, at most 20 MB per file).
+
+- Folder: `logging.file.path` (default `logs`, relative to the working directory)
+- Levels: `logging.level.<logger>`, e.g. `--logging.level.de.jlo.datalineage=DEBUG` logs every lineage query with
+  its duration
+- Own configuration: `--logging.config=/path/to/log4j2.xml`
+
+At startup the application logs which database it is connected to and how many nodes it finds.
+
+## Using the page
+
+- Search field (name or location) and type filter narrow down the list of nodes. A click shows the lineage of that node.
+- **Richtung** (direction): both, only origin (upstream), or only usage (downstream).
+- **Tiefe** (depth): number of steps from the selected node, 0 = unlimited.
+- Clicking a node shows location, type, responsible, id, description and its inputs and outputs, and highlights its
+  neighbours. Clicking an edge shows its details. A double click on a node shows the lineage of that node.
+- The URL holds the selection (`#node=<id>&direction=...&depth=...`), so a view can be bookmarked or sent to someone.
+- **PNG** saves the graph as an image.
+
+## REST API
+
+- `GET /api/nodes`: all nodes `[{"id", "name", "location", "type", "responsible", "description"}]`
+- `GET /api/lineage?node=<id>&direction=BOTH|UPSTREAM|DOWNSTREAM&depth=<n>`:
+  `{"root": <id>, "nodes": [...], "edges": [{"inputNode", "outputNode", "type", "name"}], "truncated": false}`
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). Bundled: [Cytoscape.js](https://js.cytoscape.org/) 3.35.1 and
+[cytoscape-dagre](https://github.com/cytoscape/cytoscape.js-dagre) 4.1.0 (MIT).
