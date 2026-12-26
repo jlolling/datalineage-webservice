@@ -1,4 +1,5 @@
 :root {
+	color-scheme: only light;
 	--bg: #f6f7f9;
 	--panel: #ffffff;
 	--border: #d9dde3;
@@ -58,7 +59,7 @@ button {
 	background: #fff; cursor: pointer;
 }
 button:hover { background: #f0f4fc; }
-#graph { flex: 1; }
+#graph { flex: 1; background: #ffffff; }
 #message {
 	position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
 	color: var(--muted); background: var(--panel); padding: 12px 18px; border-radius: 8px; border: 1px solid var(--border);
@@ -85,3 +86,4 @@ button:hover { background: #f0f4fc; }
 #details .description { white-space: pre-wrap; margin: 0 0 10px; padding: 8px; background: var(--bg); border-radius: 6px; }
 #details ul { margin: 4px 0 10px; padding-left: 18px; }
 #details .close { position: absolute; right: 8px; top: 6px; border: none; background: none; font-size: 18px; padding: 0 6px; }
+#legend:empty { display: none; }

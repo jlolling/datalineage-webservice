@@ -2,6 +2,7 @@ package de.jlo.datalineage.web;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +44,16 @@ class LineageControllerTest {
 	@Test
 	void indexPage() throws Exception {
 		mvc.perform(get("/index.html")).andExpect(status().isOk());
+	}
+
+	@Test
+	void staticFilesAreRevalidatedByEtag() throws Exception {
+		String etag = mvc.perform(get("/app.js"))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Cache-Control", "no-cache"))
+				.andExpect(header().doesNotExist("Last-Modified"))
+				.andReturn().getResponse().getHeader("ETag");
+		mvc.perform(get("/app.js").header("If-None-Match", etag)).andExpect(status().isNotModified());
 	}
 
 }

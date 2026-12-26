@@ -11,7 +11,7 @@ const NODE_STYLES = [
 ];
 const EDGE_COLORS = { read: "#5b8def", write: "#2e9e5b", create: "#e07b39" };
 const EDGE_DEFAULT_COLOR = "#8a94a6";
-const MIN_START_ZOOM = 0.7;
+const MIN_START_ZOOM = 1.0;
 
 const state = { nodes: [], selected: null, cy: null };
 const $ = id => document.getElementById(id);
@@ -19,6 +19,14 @@ const $ = id => document.getElementById(id);
 function nodeStyle(type) {
 	const t = (type || "").toLowerCase();
 	return NODE_STYLES.find(s => t.includes(s.key));
+}
+
+// opaque mix of a color with white (share = part of the color), keeps the text readable on the fill
+function tint(hex, share) {
+	const c = parseInt(hex.slice(1), 16);
+	const mix = v => Math.round(255 - (255 - v) * share);
+	const rgb = [mix(c >> 16 & 255), mix(c >> 8 & 255), mix(c & 255)];
+	return "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join("");
 }
 
 function edgeColor(type) {
@@ -136,7 +144,8 @@ function drawGraph(graph) {
 	for (const n of graph.nodes) {
 		const style = nodeStyle(n.type);
 		const label = n.location ? `${n.name}\n${n.location}` : n.name;
-		elements.push({ data: { ...n, label, shape: style.shape, color: style.color, root: n.id === graph.root } });
+		elements.push({ data: { ...n, label, shape: style.shape, color: style.color,
+			fill: tint(style.color, n.id === graph.root ? 0.3 : 0.12), root: n.id === graph.root } });
 	}
 	graph.edges.forEach((e, i) => {
 		elements.push({ data: { id: "e" + i, source: e.inputNode, target: e.outputNode, type: e.type, name: e.name, color: edgeColor(e.type) } });
@@ -149,19 +158,19 @@ function drawGraph(graph) {
 		wheelSensitivity: 0.3,
 		style: [
 			{ selector: "node", style: {
-				"shape": "data(shape)", "background-color": "data(color)", "background-opacity": 0.15,
+				"shape": "data(shape)", "background-color": "data(fill)",
 				"border-color": "data(color)", "border-width": 2,
 				"label": "data(label)", "text-valign": "center", "text-halign": "center",
-				"text-wrap": "wrap", "text-max-width": 170, "font-size": 12, "color": "#1d2330",
+				"text-wrap": "wrap", "text-max-width": 170, "font-size": 13, "font-weight": 600, "color": "#0b0f19",
 				"width": 190, "height": 52
 			} },
-			{ selector: "node[?root]", style: { "border-width": 4, "background-opacity": 0.35, "font-weight": "bold" } },
+			{ selector: "node[?root]", style: { "border-width": 4, "font-weight": "bold" } },
 			{ selector: "node:selected", style: { "border-color": "#1d2330" } },
 			{ selector: "edge", style: {
 				"width": 2, "line-color": "data(color)", "target-arrow-color": "data(color)",
 				"target-arrow-shape": "triangle", "curve-style": "bezier",
 				"label": "data(type)", "font-size": 10, "color": "#667085",
-				"text-background-color": "#f6f7f9", "text-background-opacity": 1, "text-background-padding": 2
+				"text-background-color": "#ffffff", "text-background-opacity": 1, "text-background-padding": 2
 			} },
 			{ selector: "edge:selected", style: { "width": 4 } },
 			{ selector: ".faded", style: { "opacity": 0.2 } }

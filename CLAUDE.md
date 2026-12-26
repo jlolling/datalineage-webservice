@@ -41,6 +41,14 @@ Log4j2: `spring-boot-starter-logging` is excluded from every starter in `pom.xml
 `log4j2-spring.xml`: console + rolling file `${LOG_PATH}` (= `logging.file.path`, default `logs`).
 Tests use `src/test/resources/log4j2-test.xml` (console only, no files).
 
+## Static files and browsers
+- Files in the jar carry the fixed date 1980 (reproducible build), so `Last-Modified` is switched off
+  (`spring.web.resources.cache.*` in `application.properties`) and `WebConfig` registers a `ShallowEtagHeaderFilter`
+  with `Cache-Control: no-cache`. Never put `/` into that filter: `/` is forwarded to `index.html` and the filter
+  then sends an empty body. `StartPageTest` checks `/` against a real server (MockMvc does not run the forward).
+- The page declares `color-scheme: only light` (meta tag and CSS); without it Safari and Chrome darken it in macOS
+  dark mode. Node fills are opaque tints (`tint()` in `app.js`), not transparent colors.
+
 ## Build and run
 ```bash
 docker compose up -d --wait
