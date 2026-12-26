@@ -32,7 +32,7 @@ class LineageServiceTest {
 
 	@Test
 	void listNodes() {
-		assertEquals(18, service.listNodes().size());
+		assertEquals(20, service.listNodes().size());
 	}
 
 	@Test
@@ -71,7 +71,7 @@ class LineageServiceTest {
 	void downstreamContainsAllTargetsButNoSources() {
 		LineageGraph graph = service.lineage("dwh/dim_customer", Direction.DOWNSTREAM, 0);
 		assertEquals(Set.of("dwh/dim_customer", JOB + "build_fact_sales", "dwh/fact_sales", "dwh/v_sales_by_region",
-				"reporting/export_sales_report.py", "mart/sales_report"), ids(graph));
+				"reporting/export_sales_report.py", "mart/sales_report", "tableau/Sales Dashboard"), ids(graph));
 	}
 
 	@Test
@@ -93,7 +93,7 @@ class LineageServiceTest {
 
 	@Test
 	void depthEqualToLongestPathIsNotTruncated() {
-		LineageGraph graph = service.lineage("reporting/export_sales_report.py", Direction.DOWNSTREAM, 1);
+		LineageGraph graph = service.lineage("reporting/export_sales_report.py", Direction.DOWNSTREAM, 2);
 		assertFalse(graph.truncated());
 	}
 

@@ -30,7 +30,9 @@ class StartPageTest {
 				HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/")).build(),
 				HttpResponse.BodyHandlers.ofString());
 		assertEquals(200, response.statusCode());
-		assertTrue(response.body().contains("<script src=\"app.js\"></script>"), response.body());
+		// scripts and styles carry the build version, so browsers never use an old cached copy
+		assertTrue(response.body().matches("(?s).*<script src=\"app\\.js\\?v=\\d{14}\"></script>.*"), response.body());
+		assertTrue(response.body().matches("(?s).*href=\"app\\.css\\?v=\\d{14}\".*"), response.body());
 	}
 
 }

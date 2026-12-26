@@ -7,3 +7,4 @@ target/
 .DS_Store
 logs/
 config/database.properties
+config/node-types.json

@@ -42,6 +42,15 @@ class LineageControllerTest {
 	}
 
 	@Test
+	void nodeTypes() throws Exception {
+		mvc.perform(get("/api/node-types"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.types[0].match[0]").value("job"))
+				.andExpect(jsonPath("$.types[0].shape").value("process"))
+				.andExpect(jsonPath("$.default.shape").value("ellipse"));
+	}
+
+	@Test
 	void indexPage() throws Exception {
 		mvc.perform(get("/index.html")).andExpect(status().isOk());
 	}

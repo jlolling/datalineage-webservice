@@ -11,12 +11,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param nodesTable name of the nodes table (columns name, type), may contain a schema: schema.nodes
  * @param edgesTable name of the edges table (columns input_node, output_node, type, name)
  * @param maxNodes   the traversal stops when a graph has reached this number of nodes
+ * @param nodeTypesFile external node-types.json; if it does not exist, the one in the jar is used
  */
 @ConfigurationProperties(prefix = "datalineage")
 public record LineageProperties(
 		@DefaultValue("nodes") String nodesTable,
 		@DefaultValue("edges") String edgesTable,
-		@DefaultValue("2000") int maxNodes) {
+		@DefaultValue("2000") int maxNodes,
+		@DefaultValue("./config/node-types.json") String nodeTypesFile) {
 
 	private static final Pattern TABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_$]*(\\.[A-Za-z_][A-Za-z0-9_$]*)?");
 

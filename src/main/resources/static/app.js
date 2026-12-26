@@ -1,24 +1,121 @@
 "use strict";
 
-// Look of the node types. The type from the database is matched by keyword, case ignored.
-const NODE_STYLES = [
-	{ key: "job", label: "Talend Job", shape: "round-rectangle", color: "#2f6fdf" },
-	{ key: "view", label: "View", shape: "barrel", color: "#8a5cf6" },
-	{ key: "table", label: "Tabelle", shape: "barrel", color: "#1f9d6b" },
-	{ key: "python", label: "Python Script", shape: "hexagon", color: "#d99a00" },
-	{ key: "script", label: "Script", shape: "hexagon", color: "#d99a00" },
-	{ key: "", label: "Sonstige", shape: "ellipse", color: "#8a94a6" }
-];
+// Look of the node types: loaded from /api/node-types (node-types.json), this is only used if that fails.
+const FALLBACK_NODE_TYPES = { types: [], default: { shape: "ellipse", color: "#8a94a6" } };
+
+// Shapes Cytoscape.js draws itself
+const CYTOSCAPE_SHAPES = new Set(["ellipse", "triangle", "round-triangle", "rectangle", "round-rectangle",
+	"bottom-round-rectangle", "cut-rectangle", "barrel", "rhomboid", "right-rhomboid", "diamond", "round-diamond",
+	"pentagon", "round-pentagon", "hexagon", "round-hexagon", "concave-hexagon", "heptagon", "round-heptagon",
+	"octagon", "round-octagon", "star", "tag", "round-tag", "vee"]);
+
+// Own shapes as polygons, points from -1 to 1 relative to the node size (y grows downwards)
+function waveBottom(steps, amplitude) {
+	const points = [];
+	for (let i = 0; i <= steps; i++) {
+		const x = 1 - 2 * i / steps; // from right to left
+		points.push(x, 0.72 + amplitude * Math.sin(Math.PI * (1 - x)));
+	}
+	return points;
+}
+// cylinder (database drum): lid and bottom are half ellipses, CYLINDER_CAP = their height as part of half the node height
+const CYLINDER_CAP = 0.3;
+function cylinderOutline(steps) {
+	const top = 1 - CYLINDER_CAP, points = [];
+	for (let i = 0; i <= steps; i++) { // lid, upper half, left to right
+		const t = Math.PI * i / steps;
+		points.push(-Math.cos(t), -top - CYLINDER_CAP * Math.sin(t));
+	}
+	for (let i = 0; i <= steps; i++) { // bottom, lower half, right to left
+		const t = Math.PI * i / steps;
+		points.push(Math.cos(t), top + CYLINDER_CAP * Math.sin(t));
+	}
+	return points;
+}
+const NODE_WIDTH = 190, NODE_HEIGHT = 52, CYLINDER_HEIGHT = 62;
+// front edge of the lid, a polygon cannot draw it: SVG as background image, one per color
+function cylinderLid(color) {
+	const w = NODE_WIDTH, h = CYLINDER_HEIGHT, ry = CYLINDER_CAP * h / 2, y = ry;
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`
+		+ `<path d="M0,${y} A${w / 2},${ry} 0 0 0 ${w},${y}" fill="none" stroke="${color}" stroke-width="2"/></svg>`;
+	return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+
+const CUSTOM_SHAPES = {
+	// database drum, used for tables and views
+	cylinder: cylinderOutline(24),
+	// process arrow: notch on the left, point on the right
+	process: [-1, -1, 0.78, -1, 1, 0, 0.78, 1, -1, 1, -0.84, 0],
+	// sheet with a folded corner at the top right
+	document: [-1, -1, 0.8, -1, 1, -0.55, 1, 1, -1, 1],
+	// flowchart symbol for a report: sheet with a wavy bottom edge
+	report: [-1, -1, 1, -1, ...waveBottom(16, 0.2)]
+};
+
 const EDGE_COLORS = { read: "#5b8def", write: "#2e9e5b", create: "#e07b39" };
 const EDGE_DEFAULT_COLOR = "#8a94a6";
 const MIN_START_ZOOM = 1.0;
 
-const state = { nodes: [], selected: null, cy: null };
+const state = { nodes: [], selected: null, cy: null, nodeTypes: FALLBACK_NODE_TYPES, messages: {} };
 const $ = id => document.getElementById(id);
 
+// ---------- texts in the language of the browser (messages_<lang>.properties via /api/messages) ----------
+
+// t("key", arg0, arg1 ...): text with {0}, {1} ... replaced; the key itself if the text is missing
+function t(key, ...args) {
+	const text = state.messages[key] ?? key;
+	return text.replace(/\{(\d+)\}/g, (m, i) => args[i] ?? m);
+}
+
+// number with the singular text (key.one) for 1
+function tCount(key, n) {
+	return t(n === 1 && state.messages[key + ".one"] ? key + ".one" : key, n);
+}
+
+async function loadMessages() {
+	try {
+		state.messages = await fetchJson("api/messages");
+	} catch (e) {
+		console.warn("Texts could not be loaded: " + e.message);
+	}
+	document.documentElement.lang = state.messages["app.language"] || "en";
+	document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+	document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+	document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = t(el.dataset.i18nTitle); });
+}
+
+// first entry with a keyword contained in the type wins (case ignored), otherwise the default
 function nodeStyle(type) {
 	const t = (type || "").toLowerCase();
-	return NODE_STYLES.find(s => t.includes(s.key));
+	const found = state.nodeTypes.types.find(nt => nt.match.some(m => t.includes(m.toLowerCase())));
+	return found || state.nodeTypes.default;
+}
+
+function isKnownShape(shape) {
+	return CYTOSCAPE_SHAPES.has(shape) || shape in CUSTOM_SHAPES;
+}
+
+async function loadNodeTypes() {
+	try {
+		const config = await fetchJson("api/node-types");
+		for (const nt of [...config.types, config.default]) {
+			if (!isKnownShape(nt.shape)) {
+				console.warn(`node-types.json: unknown shape "${nt.shape}", using ellipse`);
+				nt.shape = "ellipse";
+			}
+		}
+		state.nodeTypes = config;
+	} catch (e) {
+		console.warn("Node types could not be loaded, using the fallback: " + e.message);
+	}
+}
+
+function nodeShapeStyles() {
+	const styles = [{ selector: "node", style: { "shape": "data(shape)" } }];
+	for (const [name, points] of Object.entries(CUSTOM_SHAPES)) {
+		styles.push({ selector: `node[shapeName = "${name}"]`, style: { "shape-polygon-points": points.join(" ") } });
+	}
+	return styles;
 }
 
 // opaque mix of a color with white (share = part of the color), keeps the text readable on the fill
@@ -51,7 +148,7 @@ async function loadNodes() {
 	try {
 		state.nodes = await fetchJson("api/nodes");
 	} catch (e) {
-		showMessage("Die Knoten konnten nicht geladen werden: " + e.message, true);
+		showMessage(t("error.loadNodes", e.message), true);
 		return;
 	}
 	const types = [...new Set(state.nodes.map(n => n.type))].sort();
@@ -81,7 +178,7 @@ function renderNodeList() {
 		}
 		return li;
 	}));
-	$("nodeCount").textContent = `${matches.length} von ${state.nodes.length} Knoten`;
+	$("nodeCount").textContent = t("nodes.count", matches.length, state.nodes.length);
 }
 
 // ---------- URL state: #node=...&direction=...&depth=... ----------
@@ -131,7 +228,7 @@ async function loadLineage() {
 	try {
 		graph = await fetchJson(url);
 	} catch (e) {
-		showMessage("Der Graph konnte nicht geladen werden: " + e.message, true);
+		showMessage(t("error.loadGraph", e.message), true);
 		return;
 	}
 	if (node !== state.selected) return; // a newer selection is already loading
@@ -144,7 +241,9 @@ function drawGraph(graph) {
 	for (const n of graph.nodes) {
 		const style = nodeStyle(n.type);
 		const label = n.location ? `${n.name}\n${n.location}` : n.name;
-		elements.push({ data: { ...n, label, shape: style.shape, color: style.color,
+		const shape = style.shape in CUSTOM_SHAPES ? "polygon" : style.shape;
+		const lid = style.shape === "cylinder" ? cylinderLid(style.color) : undefined;
+		elements.push({ data: { ...n, label, shape, shapeName: style.shape, lid, color: style.color,
 			fill: tint(style.color, n.id === graph.root ? 0.3 : 0.12), root: n.id === graph.root } });
 	}
 	graph.edges.forEach((e, i) => {
@@ -158,11 +257,17 @@ function drawGraph(graph) {
 		wheelSensitivity: 0.3,
 		style: [
 			{ selector: "node", style: {
-				"shape": "data(shape)", "background-color": "data(fill)",
+				"background-color": "data(fill)",
 				"border-color": "data(color)", "border-width": 2,
 				"label": "data(label)", "text-valign": "center", "text-halign": "center",
 				"text-wrap": "wrap", "text-max-width": 170, "font-size": 13, "font-weight": 600, "color": "#0b0f19",
-				"width": 190, "height": 52
+				"width": NODE_WIDTH, "height": NODE_HEIGHT
+			} },
+			...nodeShapeStyles(),
+			{ selector: 'node[shapeName = "cylinder"]', style: { "height": CYLINDER_HEIGHT, "text-margin-y": 4 } },
+			{ selector: "node[lid]", style: {
+				"background-image": "data(lid)", "background-width": "100%", "background-height": "100%",
+				"background-clip": "none", "background-image-containment": "over", "bounds-expansion": 2
 			} },
 			{ selector: "node[?root]", style: { "border-width": 4, "font-weight": "bold" } },
 			{ selector: "node:selected", style: { "border-color": "#1d2330" } },
@@ -190,11 +295,11 @@ function drawGraph(graph) {
 	state.cy.on("tap", evt => { if (evt.target === state.cy) { hideDetails(); unfade(); } });
 
 	const root = graph.nodes.find(n => n.id === graph.root);
-	const meta = [root.location, root.type, `${graph.nodes.length} Knoten`, `${graph.edges.length} Kanten`].filter(Boolean).join(" · ");
-	const warning = graph.truncated ? `<span class="warning">gekürzt (Tiefe oder Knotenlimit erreicht)</span>` : "";
+	const meta = [root.location, root.type, tCount("graph.nodes", graph.nodes.length), tCount("graph.edges", graph.edges.length)].filter(Boolean).join(" · ");
+	const warning = graph.truncated ? `<span class="warning">${escapeHtml(t("graph.truncated"))}</span>` : "";
 	$("title").innerHTML = `${escapeHtml(root.name)}<span class="meta">${escapeHtml(meta)}</span>${warning}`;
 	if (graph.edges.length === 0) {
-		showMessage("Keine Kanten zu diesem Knoten in der gewählten Richtung.");
+		showMessage(t("graph.noEdges"));
 	} else {
 		hideMessage();
 	}
@@ -233,12 +338,12 @@ function displayName(node) {
 }
 
 function listOf(items) {
-	if (items.length === 0) return "<p class=\"hint\">keine</p>";
+	if (items.length === 0) return `<p class="hint">${escapeHtml(t("details.none"))}</p>`;
 	return "<ul>" + items.map(n => `<li>${escapeHtml(n)}</li>`).join("") + "</ul>";
 }
 
 function row(label, value) {
-	return value ? `<dt>${label}</dt><dd>${escapeHtml(value)}</dd>` : "";
+	return value ? `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>` : "";
 }
 
 function showNodeDetails(node) {
@@ -250,15 +355,15 @@ function showNodeDetails(node) {
 	showDetails(`
 		<h2>${escapeHtml(d.name)}</h2>
 		<dl>
-			${row("Ort", d.location)}
-			${row("Typ", d.type)}
-			${row("Verantwortlich", d.responsible)}
-			${row("ID", d.id)}
+			${row(t("details.location"), d.location)}
+			${row(t("details.type"), d.type)}
+			${row(t("details.responsible"), d.responsible)}
+			${row(t("details.id"), d.id)}
 		</dl>
 		${d.description ? `<p class="description">${escapeHtml(d.description)}</p>` : ""}
-		<strong>Eingänge</strong>${listOf(incoming)}
-		<strong>Ausgänge</strong>${listOf(outgoing)}
-		${isRoot ? "" : `<button type="button" id="recenter">Lineage dieses Knotens zeigen</button>`}`);
+		<strong>${escapeHtml(t("details.inputs"))}</strong>${listOf(incoming)}
+		<strong>${escapeHtml(t("details.outputs"))}</strong>${listOf(outgoing)}
+		${isRoot ? "" : `<button type="button" id="recenter">${escapeHtml(t("details.showLineage"))}</button>`}`);
 	if (!isRoot) $("recenter").onclick = () => selectNode(node.id());
 }
 
@@ -267,15 +372,15 @@ function showEdgeDetails(edge) {
 	showDetails(`
 		<h2>${escapeHtml(edge.data("type"))}</h2>
 		<dl>
-			<dt>Von</dt><dd>${escapeHtml(displayName(edge.source()))}</dd>
-			<dt>Nach</dt><dd>${escapeHtml(displayName(edge.target()))}</dd>
-			<dt>Name</dt><dd>${escapeHtml(edge.data("name") || "–")}</dd>
+			<dt>${escapeHtml(t("edge.from"))}</dt><dd>${escapeHtml(displayName(edge.source()))}</dd>
+			<dt>${escapeHtml(t("edge.to"))}</dt><dd>${escapeHtml(displayName(edge.target()))}</dd>
+			<dt>${escapeHtml(t("edge.name"))}</dt><dd>${escapeHtml(edge.data("name") || "–")}</dd>
 		</dl>`);
 }
 
 function showDetails(html) {
 	const panel = $("details");
-	panel.innerHTML = `<button type="button" class="close" title="Schließen">×</button>` + html;
+	panel.innerHTML = `<button type="button" class="close" title="${escapeHtml(t("details.close"))}">×</button>` + html;
 	panel.querySelector(".close").onclick = () => { hideDetails(); unfade(); };
 	panel.hidden = false;
 }
@@ -321,7 +426,7 @@ function init() {
 		a.click();
 	});
 	window.addEventListener("hashchange", applyHash);
-	loadNodes().then(applyHash);
+	Promise.all([loadMessages(), loadNodeTypes()]).then(loadNodes).then(applyHash);
 }
 
 init();

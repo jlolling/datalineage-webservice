@@ -90,6 +90,55 @@ java -Dloader.path=drivers -Ddatalineage.database-config=/etc/datalineage/databa
 Other settings in `application.properties`: `server.port` (8080), `datalineage.max-nodes` (2000, the graph stops
 growing at this number of nodes).
 
+## Node types: shape and color
+
+The look of the node types is configured in `node-types.json`. The copy in the jar
+([src/main/resources/node-types.json](src/main/resources/node-types.json)) holds the defaults. An external file
+`config/node-types.json` (setting `datalineage.node-types-file`) with the same structure replaces it. It is read
+again on every page load, so a change needs no restart. If the external file has errors, they are logged and the
+built-in configuration is used.
+
+```json
+{
+	"types": [
+		{ "match": ["job"],              "shape": "process",   "color": "#2f6fdf" },
+		{ "match": ["view"],             "shape": "cylinder",  "color": "#8a5cf6" },
+		{ "match": ["table"],            "shape": "cylinder",  "color": "#1f9d6b" },
+		{ "match": ["report"],           "shape": "report",    "color": "#d6336c" },
+		{ "match": ["sql"],              "shape": "document",  "color": "#5c940d" },
+		{ "match": ["script", "python"], "shape": "document",  "color": "#d99a00" }
+	],
+	"default": { "shape": "ellipse", "color": "#8a94a6" }
+}
+```
+
+- `match`: keywords. A node gets the entry if its `type` contains one of them (case ignored). The entries are
+  checked in their order and the first match wins, so put more specific entries first (e.g. `sql` before
+  `script`, otherwise an `SQL Script` would get the look of the other scripts).
+- `default`: used for all nodes that match no entry (also for `unknown`).
+- `color`: `#rrggbb`, used for the border; the fill is a light tint of it.
+- `shape`: one shape name:
+  - own shapes: `cylinder` (database drum), `process` (process arrow), `document` (sheet with a folded corner), `report` (sheet with a wavy
+    bottom edge, the flowchart symbol for a report)
+  - shapes of Cytoscape.js: `rectangle`, `round-rectangle`, `bottom-round-rectangle`, `cut-rectangle`, `ellipse`,
+    `barrel`, `triangle`, `round-triangle`, `diamond`, `round-diamond`, `pentagon`, `round-pentagon`, `hexagon`,
+    `round-hexagon`, `concave-hexagon`, `heptagon`, `round-heptagon`, `octagon`, `round-octagon`, `rhomboid`,
+    `right-rhomboid`, `tag`, `round-tag`, `star`, `vee`
+
+  An unknown name is shown as `ellipse` (with a warning in the browser console).
+
+## Languages
+
+The texts of the page come from `src/main/resources/messages_<lang>.properties` (UTF-8) and are chosen by the
+language set in the browser (`Accept-Language`). Included: English (`messages.properties`, also used for every
+language without its own file) and German (`messages_de.properties`).
+
+Another language: copy `messages_de.properties` to e.g. `messages_fr.properties`, translate the values, set
+`app.language=fr` and rebuild. `{0}`, `{1}` are replaced by values; keys ending with `.one` are used for the number 1.
+The test `MessagesTest` checks that all language files have the same keys and that every key used in the page exists.
+
+Data from the database (names, types, descriptions, edge types) is shown as it is stored.
+
 ## Logging
 
 Logging uses Log4j2 (instead of Logback), configured in
@@ -115,6 +164,8 @@ At startup the application logs which database it is connected to and how many n
 
 ## REST API
 
+- `GET /api/messages`: the texts of the page in the language of the `Accept-Language` header
+- `GET /api/node-types`: the content of `node-types.json`
 - `GET /api/nodes`: all nodes `[{"id", "name", "location", "type", "responsible", "description"}]`
 - `GET /api/lineage?node=<id>&direction=BOTH|UPSTREAM|DOWNSTREAM&depth=<n>`:
   `{"root": <id>, "nodes": [...], "edges": [{"inputNode", "outputNode", "type", "name"}], "truncated": false}`

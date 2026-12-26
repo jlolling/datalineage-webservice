@@ -27,6 +27,9 @@
 	<properties>
 		<java.version>17</java.version>
 		<maven.compiler.release>17</maven.compiler.release>
+		<!-- version in the URLs of the scripts and styles in index.html, new for every build (see resources) -->
+		<maven.build.timestamp.format>yyyyMMddHHmmss</maven.build.timestamp.format>
+		<build.version>${maven.build.timestamp}</build.version>
 	</properties>
 
 	<dependencies>
@@ -94,6 +97,24 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<!-- index.html gets @build.version@ replaced: browsers load scripts and styles of a new build
+			     under a new URL and never use an old cached copy -->
+			<resource>
+				<directory>src/main/resources</directory>
+				<filtering>true</filtering>
+				<includes>
+					<include>static/index.html</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>src/main/resources</directory>
+				<filtering>false</filtering>
+				<excludes>
+					<exclude>static/index.html</exclude>
+				</excludes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
