@@ -1,5 +1,5 @@
 # MySQL database with the lineage tables and sample data.
-#   docker compose up -d      start (the scripts in docker/mysql/init run only when the volume is new)
+#   docker compose up -d      start (table script and sample data run only when the volume is new)
 #   docker compose down -v    stop and delete the data, the next start loads the sample data again
 name: datalineage-webservice
 
@@ -18,7 +18,8 @@ services:
       - "${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+      - ./src/main/resources/sql/mysql/create_tables.sql:/docker-entrypoint-initdb.d/01-create_tables.sql:ro
+      - ./docker/mysql/init/02-sample-data.sql:/docker-entrypoint-initdb.d/02-sample-data.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ulineage", "-plineage"]
       interval: 5s

@@ -8,7 +8,10 @@ Spring Boot web application (Spring Boot 4.2, Java 17) that shows the data linea
 - `nodes(id, name, location, type, responsible, description)`: `id` is composed of location and name and is the only
   key; the same `name` can exist in several locations. The application never builds ids, it only compares them.
 - `edges(input_node, output_node, type, name)`: `input_node`/`output_node` are node ids, direction = data flow.
-- DDL and sample data: `docker/mysql/init/` (used by the MySQL container and by the tests).
+- DDL: `src/main/resources/sql/mysql/create_tables.sql` (single source: mounted into the MySQL container and used by
+  the tests on H2 in MySQL mode) and `src/main/resources/sql/postgresql/create_tables.sql` (`if not exists`,
+  repeatable). A change to the tables must be made in both. No foreign keys from edges to nodes on purpose.
+- Sample data: `docker/mysql/init/02-sample-data.sql` (plain inserts, also runs on PostgreSQL).
 
 ## Structure
 - `src/main/java/de/jlo/datalineage/web/`
@@ -51,7 +54,7 @@ H2 is test scope only. `DatabaseCheck` logs the database and the node count at s
 application if it fails.
 
 `docker-compose.yml`: compose project `datalineage-webservice`, MySQL 9.7, database/user/password `lineage`, port
-`${MYSQL_PORT:-3306}`. Init scripts run only when the volume is new (`docker compose down -v` to reload).
+`${MYSQL_PORT:-3306}`. The table script and the sample data run only when the volume is new (`docker compose down -v` to reload).
 
 ## Logging
 Log4j2: `spring-boot-starter-logging` is excluded from every starter in `pom.xml` (also the test starters), and
@@ -77,6 +80,6 @@ docker compose up -d --wait
 mvn clean install -Dmaven.install.skip=true
 java -jar target/datalineage-webservice-0.1.0.jar     # http://localhost:8080/
 ```
-Tests run on H2 in MySQL mode with the scripts from `docker/mysql/init` plus `src/test/resources/test-data.sql`
+Tests run on H2 in MySQL mode with `sql/mysql/create_tables.sql`, the sample data plus `src/test/resources/test-data.sql`
 (a cycle and an id missing in `nodes`). Each Spring test context gets its own H2 database (`${random.uuid}`);
 otherwise the second context fails on `create table`.

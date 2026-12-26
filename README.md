@@ -35,13 +35,20 @@ Edges point in the direction the data flows: a job that reads a table is `table 
 table is `job -> table` (`write`, `create`). Nodes that appear in `edges` but not in `nodes` are shown with their id
 as name and the type `unknown`.
 
-The DDL is in [docker/mysql/init/01-schema.sql](docker/mysql/init/01-schema.sql).
+Scripts that create the tables (with comments on every column):
+
+- MySQL 8.0 or later: [src/main/resources/sql/mysql/create_tables.sql](src/main/resources/sql/mysql/create_tables.sql)
+- PostgreSQL: [src/main/resources/sql/postgresql/create_tables.sql](src/main/resources/sql/postgresql/create_tables.sql)
+  (creates the tables in the current schema, can be run again)
+
+There are no foreign keys from `edges` to `nodes` on purpose, so an edge can refer to a node that is not yet known.
+For PostgreSQL add its JDBC driver with `-Dloader.path` (see below).
 
 ## MySQL database in Docker
 
 `docker-compose.yml` starts MySQL 9.7 (compose project `datalineage-webservice`, container `datalineage-mysql`) with
-the database `lineage`, user `lineage`, password `lineage`. On the first start it creates the tables and loads sample
-data (scripts in `docker/mysql/init`).
+the database `lineage`, user `lineage`, password `lineage`. On the first start it creates the tables with
+`src/main/resources/sql/mysql/create_tables.sql` and loads the sample data from `docker/mysql/init/02-sample-data.sql`.
 
 ```bash
 docker compose up -d --wait     # start
