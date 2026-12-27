@@ -12,7 +12,7 @@
 
 	<groupId>com.github.jlolling</groupId>
 	<artifactId>datalineage-webservice</artifactId>
-	<version>1.0.0</version>
+	<version>1.1.0</version>
 	<name>datalineage-webservice</name>
 	<description>Web application that shows the data lineage stored in the tables nodes and edges as graph</description>
 	<url>https://github.com/jlolling/datalineage-webservice</url>
@@ -30,7 +30,20 @@
 		<!-- version in the URLs of the scripts and styles in index.html, new for every build (see resources) -->
 		<maven.build.timestamp.format>yyyyMMddHHmmss</maven.build.timestamp.format>
 		<build.version>${maven.build.timestamp}</build.version>
+		<spring-ai.version>2.1.1</spring-ai.version>
 	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.ai</groupId>
+				<artifactId>spring-ai-bom</artifactId>
+				<version>${spring-ai.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<dependencies>
 		<dependency>
@@ -47,6 +60,18 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-jdbc</artifactId>
+			<exclusions>
+				<!-- Log4j2 instead of Logback -->
+				<exclusion>
+					<groupId>org.springframework.boot</groupId>
+					<artifactId>spring-boot-starter-logging</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- MCP server (Streamable HTTP at /mcp) with the tools of LineageMcpTools -->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
 			<exclusions>
 				<!-- Log4j2 instead of Logback -->
 				<exclusion>

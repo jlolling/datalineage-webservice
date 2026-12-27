@@ -1,6 +1,7 @@
 package de.jlo.datalineage.web;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,16 +43,24 @@ public class LineageService {
 	 * @param maxDepth  number of edges to follow from the root, 0 or less means unlimited
 	 */
 	public LineageGraph lineage(String root, Direction direction, int maxDepth) {
+		return lineage(root, direction, maxDepth, maxNodes);
+	}
+
+	/**
+	 * @param limit stop at this number of nodes; it cannot exceed datalineage.max-nodes
+	 */
+	public LineageGraph lineage(String root, Direction direction, int maxDepth, int limit) {
+		int maxNodes = Math.max(1, Math.min(limit, this.maxNodes));
 		long start = System.currentTimeMillis();
 		Set<String> nodeIds = new LinkedHashSet<>();
 		nodeIds.add(root);
 		Set<LineageEdge> edges = new LinkedHashSet<>();
 		boolean truncated = false;
 		if (direction != Direction.DOWNSTREAM) {
-			truncated |= traverse(root, true, maxDepth, nodeIds, edges);
+			truncated |= traverse(root, true, maxDepth, maxNodes, nodeIds, edges);
 		}
 		if (direction != Direction.UPSTREAM) {
-			truncated |= traverse(root, false, maxDepth, nodeIds, edges);
+			truncated |= traverse(root, false, maxDepth, maxNodes, nodeIds, edges);
 		}
 		Map<String, LineageNode> nodes = new LinkedHashMap<>();
 		for (LineageNode node : repository.findNodes(nodeIds)) {
@@ -72,11 +81,75 @@ public class LineageService {
 		return new LineageGraph(root, result, new ArrayList<>(edges), truncated);
 	}
 
+	/** the nodes with these ids, ids missing in the nodes table are left out */
+	public List<LineageNode> findNodes(Collection<String> ids) {
+		return repository.findNodes(ids);
+	}
+
+	/** true if the id is in the nodes table or used by an edge */
+	public boolean exists(String id) {
+		Set<String> ids = Set.of(id);
+		return repository.findNodes(ids).isEmpty() == false
+				|| repository.findEdgesOutOf(ids).isEmpty() == false
+				|| repository.findEdgesInto(ids).isEmpty() == false;
+	}
+
+	public List<LineageNode> searchNodes(String text, String type, String location, int limit) {
+		return repository.searchNodes(text, type, location, Math.max(1, Math.min(limit, maxNodes)));
+	}
+
+	public Map<String, Integer> countNodesByType() {
+		return repository.countNodesByType();
+	}
+
+	/**
+	 * Shortest way the data takes from one node to another (breadth first search downstream).
+	 * @param maxDepth number of edges at most, 0 or less means unlimited
+	 * @return the edges of the path in the order of the data flow, empty if there is none
+	 *         (or if the search reached datalineage.max-nodes, then truncated is true)
+	 */
+	public LineagePath findPath(String from, String to, int maxDepth) {
+		if (from.equals(to)) {
+			return new LineagePath(from, to, List.of(), false);
+		}
+		Map<String, LineageEdge> reachedBy = new LinkedHashMap<>();
+		reachedBy.put(from, null);
+		Set<String> frontier = Set.of(from);
+		int depth = 0;
+		while (frontier.isEmpty() == false) {
+			if (maxDepth > 0 && depth >= maxDepth) {
+				return new LineagePath(from, to, List.of(), false);
+			}
+			Set<String> next = new LinkedHashSet<>();
+			for (LineageEdge edge : repository.findEdgesOutOf(frontier)) {
+				String target = edge.outputNode();
+				if (reachedBy.containsKey(target)) {
+					continue;
+				}
+				reachedBy.put(target, edge);
+				if (target.equals(to)) {
+					List<LineageEdge> path = new ArrayList<>();
+					for (LineageEdge e = edge; e != null; e = reachedBy.get(e.inputNode())) {
+						path.add(0, e);
+					}
+					return new LineagePath(from, to, path, false);
+				}
+				if (reachedBy.size() >= maxNodes) {
+					return new LineagePath(from, to, List.of(), true);
+				}
+				next.add(target);
+			}
+			frontier = next;
+			depth++;
+		}
+		return new LineagePath(from, to, List.of(), false);
+	}
+
 	/**
 	 * Breadth first search in one direction.
 	 * @return true if the search stopped before it reached the end
 	 */
-	private boolean traverse(String root, boolean upstream, int maxDepth, Set<String> nodeIds, Set<LineageEdge> edges) {
+	private boolean traverse(String root, boolean upstream, int maxDepth, int maxNodes, Set<String> nodeIds, Set<LineageEdge> edges) {
 		Set<String> visited = new LinkedHashSet<>();
 		visited.add(root);
 		Set<String> frontier = Set.of(root);
