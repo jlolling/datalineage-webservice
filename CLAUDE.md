@@ -23,6 +23,14 @@ Spring Boot web application (Spring Boot 4.2, Java 17) that shows the data linea
     (edges whose `input_node` is in the frontier) separately, so the siblings of a node are not included. Depth and
     `max-nodes` limit it; then `truncated` is true. Ids missing in `nodes` become `LineageNode.unknown(id)`.
   - `LineageController`: `GET /api/nodes`, `GET /api/lineage?node=<id>`, `GET /api/node-types`.
+  - `LineageMcpTools`: MCP server tools (`@McpTool` of Spring AI 2.1, `spring-ai-starter-mcp-server-webmvc`),
+    endpoint `/mcp`, protocol `STATELESS` (settings `spring.ai.mcp.server.*` in `application.properties`, server
+    version from `spring.application.version`). Tools: `search_nodes` (LIKE on id, name, description, `!` as escape
+    character), `get_nodes`, `get_lineage` (nodes without description, default limit 200, capped by `max-nodes`),
+    `find_path` (`LineageService.findPath`, BFS downstream), `list_node_types`. Unknown ids throw
+    `IllegalArgumentException`, which the client gets as error result. Tool parameter names are the Java parameter
+    names (camelCase). Tool descriptions are English only (not in the message files). `McpEndpointTest` talks to the
+    real server with the client of the MCP Java SDK.
   - `NodeTypeService` / `NodeTypeConfig` / `NodeType`: look of the node types from `node-types.json` (external
     `datalineage.node-types-file`, default `./config/node-types.json`, else the one in the jar), read on every call,
     validated (shape name, `#rrggbb`, non-empty `match`); an invalid external file falls back to the built-in one.
@@ -59,8 +67,8 @@ application if it fails.
 `${MYSQL_PORT:-3306}`. The table script and the sample data run only when the volume is new (`docker compose down -v` to reload).
 
 ## Logging
-Log4j2: `spring-boot-starter-logging` is excluded from every starter in `pom.xml` (also the test starters), and
-`spring-boot-starter-log4j2` is added. Code logs with the Log4j API (`org.apache.logging.log4j.LogManager`).
+Log4j2: `spring-boot-starter-logging` is excluded from every starter in `pom.xml` (also the test starters and the
+MCP starter), and `spring-boot-starter-log4j2` is added. Code logs with the Log4j API (`org.apache.logging.log4j.LogManager`).
 `log4j2-spring.xml`: console + rolling file `${LOG_PATH}` (= `logging.file.path`, default `logs`).
 Tests use `src/test/resources/log4j2-test.xml` (console only, no files).
 
@@ -103,7 +111,7 @@ page and API over HTTPS). Works behind a proxy without changes because the page 
 ```bash
 docker compose up -d --wait
 mvn clean install -Dmaven.install.skip=true
-java -jar target/datalineage-webservice-1.0.0.jar     # http://localhost:8080/
+java -jar target/datalineage-webservice-1.1.0.jar     # http://localhost:8080/
 ```
 Tests run on H2 in MySQL mode with `sql/mysql/create_tables.sql`, the sample data plus `src/test/resources/test-data.sql`
 (a cycle and an id missing in `nodes`). Each Spring test context gets its own H2 database (`${random.uuid}`);

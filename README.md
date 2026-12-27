@@ -79,7 +79,7 @@ Requires Java 17 or later.
 
 ```bash
 mvn clean install -Dmaven.install.skip=true
-java -jar target/datalineage-webservice-1.0.0.jar
+java -jar target/datalineage-webservice-1.1.0.jar
 ```
 
 Then open http://localhost:8080/. Without further settings it connects to the MySQL container.
@@ -107,7 +107,7 @@ apt install openjdk-21-jre-headless
 useradd --system --user-group --home-dir /opt/datalineage-webservice --no-create-home \
   --shell /usr/sbin/nologin datalineage
 mkdir -p /opt/datalineage-webservice/config /opt/datalineage-webservice/drivers
-install -m 644 datalineage-webservice-1.0.0.jar /opt/datalineage-webservice/datalineage-webservice.jar
+install -m 644 datalineage-webservice-1.1.0.jar /opt/datalineage-webservice/datalineage-webservice.jar
 
 # database connection, readable only by root and the service
 cp src/main/resources/database.properties /opt/datalineage-webservice/config/   # then edit it
@@ -205,7 +205,7 @@ with `loader.path`:
 
 ```bash
 java -Dloader.path=drivers -Ddatalineage.database-config=/etc/datalineage/database.properties \
-  -jar target/datalineage-webservice-1.0.0.jar
+  -jar target/datalineage-webservice-1.1.0.jar
 ```
 
 Other settings in `application.properties`: `server.port` (8080), `datalineage.max-nodes` (2000, the graph stops
@@ -292,6 +292,31 @@ At startup the application logs which database it is connected to and how many n
 - `GET /api/nodes`: all nodes `[{"id", "name", "location", "type", "responsible", "description"}]`
 - `GET /api/lineage?node=<id>&direction=BOTH|UPSTREAM|DOWNSTREAM&depth=<n>`:
   `{"root": <id>, "nodes": [...], "edges": [{"inputNode", "outputNode", "type", "name"}], "truncated": false}`
+
+## MCP server for AI assistants
+
+The application is also an [MCP](https://modelcontextprotocol.io/) server, so AI assistants (Claude Code, Claude
+Desktop, IDE plugins ...) can ask the lineage questions directly: where does the data of a table come from, what is
+affected when a job changes, does the data of A reach B. Endpoint: `http://<host>:8080/mcp` (Streamable HTTP,
+stateless). The tools only read.
+
+| Tool | Purpose |
+|------|---------|
+| `search_nodes(text, type, location, limit)` | find nodes by id, name or description; the other tools need the id |
+| `get_nodes(ids)` | all fields of nodes, including responsible and description |
+| `get_lineage(nodeId, direction, depth, maxNodes)` | lineage `UPSTREAM`, `DOWNSTREAM` or `BOTH`, edges as `from -> to`; at most 200 nodes by default |
+| `find_path(fromId, toId, maxDepth)` | shortest data flow path from one node to another |
+| `list_node_types()` | node types and the number of nodes per type |
+
+Register it in Claude Code:
+
+```bash
+claude mcp add --transport http datalineage http://localhost:8080/mcp
+```
+
+The endpoint has no authentication of its own, like the page. Behind nginx (see above) it is reachable under
+`https://<server>/mcp`; protect it there if the lineage must not be visible to everybody. Switch it off with
+`spring.ai.mcp.server.enabled=false`.
 
 ## License
 
