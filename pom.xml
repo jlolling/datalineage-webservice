@@ -12,7 +12,7 @@
 
 	<groupId>com.github.jlolling</groupId>
 	<artifactId>datalineage-webservice</artifactId>
-	<version>0.1.0</version>
+	<version>1.0.0</version>
 	<name>datalineage-webservice</name>
 	<description>Web application that shows the data lineage stored in the tables nodes and edges as graph</description>
 	<url>https://github.com/jlolling/datalineage-webservice</url>
