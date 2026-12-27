@@ -59,6 +59,7 @@ button {
 	background: #fff; cursor: pointer;
 }
 button:hover { background: #f0f4fc; }
+button:disabled { opacity: 0.5; cursor: default; }
 #graph { flex: 1; background: #ffffff; }
 #message {
 	position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);

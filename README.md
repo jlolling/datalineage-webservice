@@ -281,6 +281,8 @@ At startup the application logs which database it is connected to and how many n
 - Clicking a node shows location, type, responsible, id, description and its inputs and outputs, and highlights its
   neighbours. Clicking an edge shows its details. A double click on a node shows the lineage of that node.
 - The URL holds the selection (`#node=<id>&direction=...&depth=...`), so a view can be bookmarked or sent to someone.
+- **Refresh** reads the tables `nodes` and `edges` again (node list, type filter and the graph of the selected node),
+  e.g. after a new run of `datalineage-analyse`. Selection, filters and the URL are kept.
 - **PNG** saves the graph as an image.
 
 ## REST API
