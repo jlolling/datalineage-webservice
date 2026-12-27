@@ -103,7 +103,7 @@ page and API over HTTPS). Works behind a proxy without changes because the page 
 ```bash
 docker compose up -d --wait
 mvn clean install -Dmaven.install.skip=true
-java -jar target/datalineage-webservice-0.1.0.jar     # http://localhost:8080/
+java -jar target/datalineage-webservice-1.0.0.jar     # http://localhost:8080/
 ```
 Tests run on H2 in MySQL mode with `sql/mysql/create_tables.sql`, the sample data plus `src/test/resources/test-data.sql`
 (a cycle and an id missing in `nodes`). Each Spring test context gets its own H2 database (`${random.uuid}`);

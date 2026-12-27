@@ -79,7 +79,7 @@ Requires Java 17 or later.
 
 ```bash
 mvn clean install -Dmaven.install.skip=true
-java -jar target/datalineage-webservice-0.1.0.jar
+java -jar target/datalineage-webservice-1.0.0.jar
 ```
 
 Then open http://localhost:8080/. Without further settings it connects to the MySQL container.
@@ -107,7 +107,7 @@ apt install openjdk-21-jre-headless
 useradd --system --user-group --home-dir /opt/datalineage-webservice --no-create-home \
   --shell /usr/sbin/nologin datalineage
 mkdir -p /opt/datalineage-webservice/config /opt/datalineage-webservice/drivers
-install -m 644 datalineage-webservice-0.1.0.jar /opt/datalineage-webservice/datalineage-webservice.jar
+install -m 644 datalineage-webservice-1.0.0.jar /opt/datalineage-webservice/datalineage-webservice.jar
 
 # database connection, readable only by root and the service
 cp src/main/resources/database.properties /opt/datalineage-webservice/config/   # then edit it
@@ -205,7 +205,7 @@ with `loader.path`:
 
 ```bash
 java -Dloader.path=drivers -Ddatalineage.database-config=/etc/datalineage/database.properties \
-  -jar target/datalineage-webservice-0.1.0.jar
+  -jar target/datalineage-webservice-1.0.0.jar
 ```
 
 Other settings in `application.properties`: `server.port` (8080), `datalineage.max-nodes` (2000, the graph stops
@@ -281,6 +281,8 @@ At startup the application logs which database it is connected to and how many n
 - Clicking a node shows location, type, responsible, id, description and its inputs and outputs, and highlights its
   neighbours. Clicking an edge shows its details. A double click on a node shows the lineage of that node.
 - The URL holds the selection (`#node=<id>&direction=...&depth=...`), so a view can be bookmarked or sent to someone.
+- **Refresh** reads the tables `nodes` and `edges` again (node list, type filter and the graph of the selected node),
+  e.g. after a new run of `datalineage-analyse`. Selection, filters and the URL are kept.
 - **PNG** saves the graph as an image.
 
 ## REST API

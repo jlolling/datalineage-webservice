@@ -144,19 +144,43 @@ async function fetchJson(url) {
 
 // ---------- selection list ----------
 
+// returns false if the nodes could not be loaded (the previous list stays)
 async function loadNodes() {
 	try {
 		state.nodes = await fetchJson("api/nodes");
 	} catch (e) {
 		showMessage(t("error.loadNodes", e.message), true);
-		return;
+		return false;
 	}
 	const types = [...new Set(state.nodes.map(n => n.type))].sort();
 	const select = $("typeFilter");
+	const current = select.value;
+	while (select.options.length > 1) {
+		select.remove(1); // keep the first entry "all types"
+	}
 	for (const type of types) {
 		select.add(new Option(type, type));
 	}
+	select.value = types.includes(current) ? current : "";
 	renderNodeList();
+	return true;
+}
+
+// reads the tables nodes and edges again: node list, type filter and the graph of the selected node
+async function refresh() {
+	const button = $("refreshButton");
+	button.disabled = true;
+	try {
+		await loadNodeTypes();
+		if (!await loadNodes()) return;
+		if (state.selected) {
+			await loadLineage();
+		} else {
+			hideMessage();
+		}
+	} finally {
+		button.disabled = false;
+	}
 }
 
 function renderNodeList() {
@@ -417,6 +441,7 @@ function init() {
 	});
 	document.querySelectorAll("input[name=direction]").forEach(r => r.addEventListener("change", () => state.selected && writeHash(state.selected)));
 	$("depth").addEventListener("change", () => state.selected && writeHash(state.selected));
+	$("refreshButton").addEventListener("click", refresh);
 	$("fitButton").addEventListener("click", () => state.cy && state.cy.fit(undefined, 30));
 	$("pngButton").addEventListener("click", () => {
 		if (!state.cy) return;
